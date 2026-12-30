@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuricPulse — Autonomous XAU/USD AI Bot, Backtester &amp; MT5 Auto-Trader</title>
+  <style>
+    :root {
+      --bg-main: #05080f;
+      --bg-panel: #0b111d;
+      --bg-card: #121a2a;
+      --bg-hover: #192438;
+      --border: #223049;
+      --text-main: #e8eef8;
+      --text-muted: #8a9bb5;
+      --gold: #f5b041;
+      --gold-dim: rgba(245, 176, 65, 0.15);
+      --bull: #10b981;
+      --bull-dim: rgba(16, 185, 129, 0.15);
+      --bear: #ef4444;
+      --bear-dim: rgba(239, 68, 68, 0.15);
+      --cyan: #06b6d4;
+      --cyan-dim: rgba(6, 182, 212, 0.15);
+      --purple: #a855f7;
+      --purple-dim: rgba(168, 85, 247, 0.17);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg-main); color: var(--text-main);
+      font-size: 12.5px; line-height: 1.45; overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-main); }
+    ::-webkit-scrollbar-thumb { background: #2b3a55; border-radius: 4px; }
+
+    .macro-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 14px;
+      background: linear-gradient(180deg, #0f1625 0%, #0b111d 100%);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 60;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: radial-gradient(circle at 30% 25%, #2a2110, #090d16);
+      border: 1px solid rgba(245, 176, 65, 0.55);
+      display: grid; place-items: center;
+      box-shadow: 0 0 18px rgba(245, 176, 65, 0.25); flex-shrink: 0;
+    }
+    .brand-title h1 {
+      font-size: 16px; font-weight: 800; letter-spacing: 0.4px;
+      background: linear-gradient(90deg, #fcd34d, #f59e0b);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand-title span { font-size: 10px; color: var(--text-muted); display: block; }
+
+    .macro-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .metric-pill {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 7px; padding: 4px 8px; display: flex; flex-direction: column; min-width: 80px;
+    }
+    .metric-pill .lbl { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .metric-pill .val { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .kill-btn {
+      background: linear-gradient(135deg, #dc2626, #991b1b); color: #fff;
+      border: 1px solid #f87171; padding: 7px 12px; border-radius: 8px;
+      font-weight: 700; font-size: 11.5px; cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.3); transition: 0.15s;
+    }
+    .kill-btn:hover { transform: scale(1.03); }
+    .kill-btn.locked { background: #374151; border-color: #6b7280; box-shadow: none; }
+
+    .app-grid {
+      display: grid; grid-template-columns: minmax(0, 1fr) 450px;
+      gap: 10px; padding: 10px; max-width: 1920px; margin: 0 auto;
+    }
+    @media (max-width: 1260px) { .app-grid { grid-template-columns: 1fr; } }
+
+    .left-col, .right-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .card-header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 12px; background: var(--bg-card); border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .btn {
+      background: var(--bg-hover); color: var(--text-main);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 5px 9px; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn:hover { background: #24334d; border-color: #3a4f75; }
+    .btn.active { background: var(--gold-dim); color: var(--gold); border-color: var(--gold); }
+    .btn-primary { background: linear-gradient(135deg, #f5b041, #d97706); color: #05080f; border-color: var(--gold); font-weight: 700; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-bull { background: var(--bull-dim); color: var(--bull); border-color: var(--bull); }
+    .btn-bear { background: var(--bear-dim); color: var(--bear); border-color: var(--bear); }
+    .btn-cyan { background: var(--cyan-dim); color: var(--cyan); border-color: var(--cyan); }
+
+    select, input[type="number"], input[type="text"], textarea {
+      background: var(--bg-main); color: var(--text-main);
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: 5px 8px; font-size: 11.5px; outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--gold); }
+
+    .chart-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px; padding: 7px 12px; background: #090e18; border-bottom: 1px solid var(--border);
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+    .chart-wrap { position: relative; width: 100%; height: 400px; background: #05080f; user-select: none; }
+    canvas#mainChart { width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+    .corr-wrap { position: relative; width: 100%; height: 86px; background: #070b14; border-top: 1px solid var(--border); }
+    canvas#corrChart { width: 100%; height: 100%; display: block; }
+    .corr-hud {
+      position: absolute; top: 4px; left: 10px; font-size: 10.5px; pointer-events: none;
+      display: flex; gap: 12px; flex-wrap: wrap; background: rgba(5,8,15,0.8); padding: 2px 7px; border-radius: 4px;
+    }
+    .chart-hud {
+      position: absolute; top: 8px; left: 10px; pointer-events: none;
+      background: rgba(10, 15, 25, 0.86); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 9px; font-size: 11px;
+      font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 9px; max-width: calc(100% - 85px);
+    }
+    .chart-legend {
+      display: flex; flex-wrap: wrap; gap: 11px; padding: 6px 12px;
+      background: #090e18; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted);
+    }
+    .leg-item { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    .leg-dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+    .strategy-banner {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 6px; padding: 8px 12px; background: var(--bg-panel); border-top: 1px solid var(--border);
+    }
+    .stat-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; }
+    .stat-box .k { font-size: 9.5px; color: var(--text-muted); text-transform: uppercase; }
+    .stat-box .v { font-size: 12px; font-weight: 700; margin-top: 2px; }
+
+    .account-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 6px; padding: 8px 12px; background: #090e18; border-bottom: 1px solid var(--border);
+    }
+
+    .tabs-nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg-card); border-bottom: 1px solid var(--border); }
+    .tab-btn {
+      padding: 9px 2px; text-align: center; font-size: 10.5px; font-weight: 700;
+      color: var(--text-muted); background: transparent; border: none;
+      border-bottom: 2px solid transparent; cursor: pointer; transition: 0.15s;
+    }
+    .tab-btn:hover { color: var(--text-main); background: var(--bg-hover); }
+    .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); background: rgba(245, 176, 65, 0.07); }
+
+    .tab-pane { display: none; padding: 11px; max-height: 850px; overflow-y: auto; }
+    .tab-pane.active { display: block; }
+
+    .badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 99px; font-size: 10px; font-weight: 700; }
+    .b-bull { background: var(--bull-dim); color: var(--bull); }
+    .b-bear { background: var(--bear-dim); color: var(--bear); }
+    .b-gold { background: var(--gold-dim); color: var(--gold); }
+    .b-cyan { background: var(--cyan-dim); color: var(--cyan); }
+    .b-purple { background: var(--purple-dim); color: var(--purple); }
+    .b-muted { background: #1f2937; color: #9ca3af; }
+
+    .meter-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 9px; margin-bottom: 9px; }
+    .meter-bar-bg { height: 8px; background: #05080f; border-radius: 99px; overflow: hidden; margin: 6px 0; }
+    .meter-bar-fill { height: 100%; background: linear-gradient(90deg, var(--bear), var(--gold), var(--bull)); transition: width 0.25s; }
+
+    .checklist-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 7px; }
+    .chk-item {
+      background: var(--bg-main); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 7px; font-size: 10.5px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .feed-list { display: flex; flex-direction: column; gap: 6px; }
+    .feed-item {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-left: 3px solid var(--gold); border-radius: 6px; padding: 7px 9px; font-size: 11px;
+    }
+    .feed-item.bull { border-left-color: var(--bull); }
+    .feed-item.bear { border-left-color: var(--bear); }
+    .feed-item.cyan { border-left-color: var(--cyan); }
+    .feed-item.purple { border-left-color: var(--purple); }
+    .feed-top { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-bottom: 2px; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 8px; }
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field label { font-size: 10.5px; color: var(--text-muted); }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 9px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 6px; margin-bottom: 5px; font-size: 11.5px;
+    }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 7px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 6px 7px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: var(--bg-card); color: var(--text-muted); font-weight: 700; font-size: 10px; text-transform: uppercase; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    canvas#equityChart {
+      width: 100%; height: 145px; background: #05080f;
+      border: 1px solid var(--border); border-radius: 7px; display: block; margin: 7px 0;
+    }
+
+    .toast-box { position: fixed; bottom: 14px; right: 14px; display: flex; flex-direction: column; gap: 7px; z-index: 999; max-width: 340px; }
+    .toast {
+      background: var(--bg-card); border: 1px solid var(--gold); border-left: 4px solid var(--gold);
+      padding: 9px 11px; border-radius: 7px; box-shadow: 0 10px 25px rgba(0,0,0,0.55); font-size: 11.5px;
+    }
+    .text-bull { color: var(--bull); } .text-bear { color: var(--bear); }
+    .text-gold { color: var(--gold); } .text-cyan { color: var(--cyan); }
+    .text-muted { color: var(--text-muted); }
+    .section-lbl { font-size: 10.5px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; margin: 10px 0 5px; }
+  </style>
+</head>
+<body>
+
+  <!-- AURICPULSE HEADER & SVG LOGO -->
+  <header class="macro-bar">
+    <div class="brand">
+      <div class="brand-logo" title="AuricPulse AI Trading Terminal">
+        <svg width="26" height="26" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="auricGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FEF08A"/><stop offset="50%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#B45309"/>
+            </linearGradient>
+          </defs>
+          <path d="M18 2L31 8.5V18.5C31 26.2 25.3 31.8 18 34C10.7 31.8 5 26.2 5 18.5V8.5L18 2Z" stroke="url(#auricGrad)" stroke-width="2" fill="rgba(245,158,11,0.08)"/>
+          <path d="M7.5 19H12.5L15.2 12L19 24.5L22.2 16L24.5 19H28.5" stroke="url(#auricGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="18" cy="7.5" r="1.6" fill="#FDE047"/>
+        </svg>
+      </div>
+      <div class="brand-title">
+        <h1>AuricPulse</h1>
+        <span>XAU/USD AI Bot • Demo &amp; MT5 Auto-Trader • 1D/3H/5M Max-Vol Strategy</span>
+      </div>
+    </div>
+
+    <div class="macro-metrics">
+      <div class="metric-pill"><span class="lbl">XAU/USD</span><span class="val text-gold" id="hdrPrice">3540.00</span></div>
+      <div class="metric-pill"><span class="lbl">Spread</span><span class="val" id="hdrSpread">$0.35</span></div>
+      <div class="metric-pill"><span class="lbl">DXY</span><span class="val" id="hdrDxy">104.25</span></div>
+      <div class="metric-pill"><span class="lbl">US10Y</span><span class="val" id="hdrYield">4.28%</span></div>
+      <div class="metric-pill"><span class="lbl">Corr</span><span class="val text-cyan" id="hdrCorr">-0.82</span></div>
+      <div class="metric-pill"><span class="lbl">1D Trend</span><span class="val" id="hdrTrend1D">--</span></div>
+      <div class="metric-pill"><span class="lbl">AI Fund</span><span class="val" id="hdrFundBias">--</span></div>
+      <div class="metric-pill"><span class="lbl">Red News</span><span class="val text-gold" id="hdrNextNews">--</span></div>
+      <div class="metric-pill"><span class="lbl">MT5 Bridge</span><span class="val text-muted" id="hdrMt5Status">Demo Sim</span></div>
+    </div>
+
+    <div class="header-actions">
+      <button class="kill-btn" id="btnKillSwitch" onclick="toggleKillSwitch()">
+        <span>🛑</span> <span id="killText">KILL SWITCH</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-grid">
+    <!-- LEFT COLUMN -->
+    <div class="left-col">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>📊</span> AuricPulse Smart Execution Terminal
+            <span class="badge b-gold" id="activeSessionBadge">Session: --</span>
+            <span class="badge b-cyan" id="activePoiBadge">Scanning HTF POIs...</span>
+          </div>
+          <div class="btn-group">
+            <button class="btn" onclick="setTF('1D')" id="tfBtn1D">1D (Trend/PDHL)</button>
+            <button class="btn" onclick="setTF('3H')" id="tfBtn3H">3H (FVG)</button>
+            <button class="btn active" onclick="setTF('5M')" id="tfBtn5M">5M (Max-Vol)</button>
+          </div>
+        </div>
+
+        <div class="chart-toolbar">
+          <div class="btn-group">
+            <button class="btn btn-primary" id="btnPlayPause" onclick="togglePlay()">▶ Start Auto-Bot</button>
+            <button class="btn" onclick="stepOneBar()">⏭ +5M</button>
+            <select id="simSpeed" onchange="updateSpeed()">
+              <option value="650">1x</option>
+              <option value="200" selected>3x</option>
+              <option value="60">10x</option>
+            </select>
+            <select id="scenarioSelect" onchange="regenerateMarket(this.value)">
+              <option value="mixed">Market: Mixed Balanced</option>
+              <option value="bull">Market: Gold Bull + DXY Weak</option>
+              <option value="bear">Market: DXY Surge + Gold Bear</option>
+              <option value="volatile">Market: Red-News Sweeps</option>
+            </select>
+          </div>
+          <div class="btn-group">
+            <button class="btn" onclick="zoomChart(1.25)">➕</button>
+            <button class="btn" onclick="zoomChart(0.8)">➖</button>
+            <button class="btn" onclick="resetView()">🎯 Latest</button>
+            <label class="btn" style="cursor:pointer;">
+              📂 Upload 5M CSV
+              <input type="file" id="csvInput" accept=".csv" style="display:none;" onchange="handleCSVUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+        <div class="chart-wrap" id="chartWrap">
+          <canvas id="mainChart"></canvas>
+          <div class="chart-hud" id="chartHud">
+            <span>Inspect candles, 1D PDH/PDL, 3H FVGs, Session Sweeps &amp; 5M Max-Vol Triggers</span>
+          </div>
+        </div>
+
+        <div class="corr-wrap" id="corrWrap">
+          <canvas id="corrChart"></canvas>
+          <div class="corr-hud">
+            <span style="color:#38bdf8;">● DXY: <strong id="corrHudDxy">104.25</strong></span>
+            <span style="color:#fb923c;">● US10Y: <strong id="corrHudYield">4.28%</strong></span>
+            <span class="text-muted">Synchronized Macro Correlation Feed</span>
+          </div>
+        </div>
+
+        <div class="chart-legend">
+          <label class="leg-item"><input type="checkbox" checked onchange="toggleLayer('pdhl', this.checked)"> <span class="leg-dot" style="background:#f5b041;"></span> 1D PDH/PDL</label>
+          <label class="leg-item"><input type="checkbox" checked onchange="toggleLayer('fvg', this.checked)"> <span class="leg-dot" style="background:rgba(16,185,129,0.5);"></span> 3H FVG</label>
+          <label class="leg-item"><input type="checkbox" checked onchange="toggleLayer('sessions', this.checked)"> <span class="leg-dot" style="background:#06b6d4;"></span> Session H/L</label>
+          <label class="leg-item"><input type="checkbox" checked onchange="toggleLayer('maxvol', this.checked)"> <span class="leg-dot" style="background:#a855f7;"></span> 5M Max-Vol</label>
+          <label class="leg-item"><input type="checkbox" checked onchange="toggleLayer('trades', this.checked)"> <span class="leg-dot" style="background:#3b82f6;"></span> Entry/SL/TP</label>
+        </div>
+
+        <div class="strategy-banner">
+          <div class="stat-box"><div class="k">1D PDH / PDL</div><div class="v text-gold" id="statPdhl">-- / --</div></div>
+          <div class="stat-box"><div class="k">3H FVGs</div><div class="v text-cyan" id="statFvgCount">0</div></div>
+          <div class="stat-box"><div class="k">5M Max-Vol @ POI</div><div class="v" style="color:var(--purple);" id="statMaxVol">Waiting POI...</div></div>
+          <div class="stat-box"><div class="k">Daily P&amp;L</div><div class="v" id="statDailyPnl">$0.00 (0)</div></div>
+          <div class="stat-box"><div class="k">Safety Guard</div><div class="v text-bull" id="statSafety">ALL CLEAR</div></div>
+        </div>
+      </section>
+
+      <!-- DEMO & MT5 AUTO-TRADER PANEL -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span>🤖</span> Demo Account &amp; MT5 Auto-Trader Terminal
+            <span class="badge b-bull" id="autoExecBadge">Demo Auto-Trade: ON</span>
+            <span class="badge b-muted" id="mt5AutoBadge">MT5 Bridge: Standby</span>
+          </div>
+          <div class="btn-group">
+            <button class="btn" onclick="resetDemoAccount()">🔄 Reset Demo ($10k)</button>
+          </div>
+        </div>
+
+        <div class="account-strip">
+          <div class="stat-box"><div class="k">Demo Balance</div><div class="v" id="accBalance">$10,000.00</div></div>
+          <div class="stat-box"><div class="k">Equity</div><div class="v text-gold" id="accEquity">$10,000.00</div></div>
+          <div class="stat-box"><div class="k">Used Margin</div><div class="v" id="accMargin">$0.00</div></div>
+          <div class="stat-box"><div class="k">Free Margin</div><div class="v text-bull" id="accFreeMargin">$10,000.00</div></div>
+          <div class="stat-box"><div class="k">Margin Level</div><div class="v text-cyan" id="accMarginLvl">∞ %</div></div>
+          <div class="stat-box"><div class="k">Floating P&amp;L</div><div class="v" id="accFloatPnl">$0.00</div></div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Ticket</th><th>Target</th><th>Side</th><th>Lots</th><th>POI + 5M Trigger</th><th>Entry</th><th>Current</th><th>SL</th><th>TP</th><th>Float P&amp;L</th><th>Action</th></tr>
+            </thead>
+            <tbody id="openPosBody">
+              <tr><td colspan="11" class="text-muted" style="text-align:center; padding:10px;">No open positions. AuricPulse is scanning 1D/3H/5M levels...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TRADE JOURNAL -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">📒 AuricPulse Trade Journal &amp; History</div>
+          <div class="btn-group">
+            <button class="btn" onclick="exportJournalCSV()">⬇ Export CSV</button>
+            <button class="btn" onclick="clearJournal()">🗑 Clear</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height: 220px; overflow-y: auto;">
+          <table>
+            <thead>
+              <tr><th>Time (UTC)</th><th>Side</th><th>Sess</th><th>HTF POI</th><th>5M Vol Trigger</th><th>Entry</th><th>SL</th><th>TP</th><th>Lots</th><th>Conf</th><th>Status</th><th>Net P&amp;L</th></tr>
+            </thead>
+            <tbody id="journalBody">
+              <tr><td colspan="12" class="text-muted" style="text-align:center; padding:14px;">No closed trades yet. Start Auto-Bot or run Backtest.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: 5 TABS -->
+    <aside class="right-col">
+      <section class="card" style="height: 100%;">
+        <div class="tabs-nav">
+          <button class="tab-btn active" onclick="switchTab('brain', this)">🧠 AI Brain</button>
+          <button class="tab-btn" onclick="switchTab('macro', this)">📅 News/Macro</button>
+          <button class="tab-btn" onclick="switchTab('backtest', this)">⚡ Backtest</button>
+          <button class="tab-btn" onclick="switchTab('settings', this)">🛡️ Strategy</button>
+          <button class="tab-btn" onclick="switchTab('mt5', this)">🤖 MT5 Auto</button>
+        </div>
+
+        <div class="tab-pane active" id="tab-brain">
+          <div class="meter-wrap">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:11.5px;">5-Pillar Confluence Plan Score</strong>
+              <span class="badge b-gold" id="confScoreBadge">0%</span>
+            </div>
+            <div class="meter-bar-bg"><div class="meter-bar-fill" id="confBarFill" style="width:0%;"></div></div>
+            <div class="checklist-grid">
+              <div class="chk-item"><span>1. 1D Trend/PDHL</span><span id="chkTrend" class="badge b-muted">--</span></div>
+              <div class="chk-item"><span>2. HTF POI Tap</span><span id="chkPoi" class="badge b-muted">None</span></div>
+              <div class="chk-item"><span>3. Session Sweep/Brk</span><span id="chkSess" class="badge b-muted">Scanning</span></div>
+              <div class="chk-item"><span>4. 5M Max-Vol</span><span id="chkVol" class="badge b-muted">Waiting</span></div>
+              <div class="chk-item"><span>5. DXY/10Y Macro</span><span id="chkCorr" class="badge b-muted">Neutral</span></div>
+              <div class="chk-item"><span>6. Fundamental</span><span id="chkFund" class="badge b-muted">0/10</span></div>
+              <div class="chk-item"><span>7. News Guard</span><span id="chkNews" class="badge b-bull">Safe</span></div>
+              <div class="chk-item"><span>8. Spread Guard</span><span id="chkSpread" class="badge b-bull">OK</span></div>
+            </div>
+          </div>
+
+          <div class="section-lbl">📰 AI News Sentiment Tester (-10 to +10)</div>
+          <div style="display:flex; gap:5px; margin-bottom:8px;">
+            <input type="text" id="customNewsInput" style="flex:1;" placeholder="Enter headline (e.g. Fed cuts rates as CPI cools)..." />
+            <button class="btn btn-primary" onclick="scoreCustomNews()">Score</button>
+          </div>
+          <div class="section-lbl">🤖 Autonomous AI Bot Reasoning Log</div>
+          <div class="feed-list" id="agentLogs"></div>
+        </div>
+
+        <div class="tab-pane" id="tab-macro">
+          <div class="section-lbl" style="margin-top:0;">📈 Correlated Macro Data (XAU vs DXY vs US10Y)</div>
+          <div class="checklist-grid" style="margin-bottom:8px;">
+            <div class="stat-box"><div class="k">DXY (Dollar Index)</div><div class="v" id="dxyTrendVal">104.25</div></div>
+            <div class="stat-box"><div class="k">US 10Y Yield</div><div class="v" id="yieldTrendVal">4.28%</div></div>
+            <div class="stat-box"><div class="k">XAU/DXY Corr</div><div class="v text-cyan" id="corrDxyVal">-0.82</div></div>
+            <div class="stat-box"><div class="k">XAU/10Y Corr</div><div class="v text-gold" id="corrYieldVal">-0.71</div></div>
+          </div>
+          <div class="feed-item cyan" style="margin-bottom:9px; display:flex; justify-content:space-between; align-items:center;">
+            <span><strong>Macro Alignment:</strong></span>
+            <span class="badge b-cyan" id="macroAlignBadge">Neutral</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin:6px 0 5px;">
+            <span class="section-lbl" style="margin:0;">📅 Economic Calendar</span>
+            <button class="btn btn-cyan" onclick="triggerNextCalendarEvent()">⚡ Release Next Event</button>
+          </div>
+          <div class="table-wrap" style="margin-bottom:9px;">
+            <table>
+              <thead><tr><th>In</th><th>Imp</th><th>Event</th><th>Prev</th><th>Fcst</th><th>Actual</th></tr></thead>
+              <tbody id="calendarBody"></tbody>
+            </table>
+          </div>
+          <div style="display:flex; gap:5px; margin-bottom:7px;">
+            <button class="btn btn-bull" style="flex:1; justify-content:center;" onclick="injectNewsShock('bull')">📈 Sim Dovish Bull Shock</button>
+            <button class="btn btn-bear" style="flex:1; justify-content:center;" onclick="injectNewsShock('bear')">📉 Sim Hawkish Bear Shock</button>
+          </div>
+          <div class="section-lbl">🌍 Live Fundamental News Wire</div>
+          <div class="feed-list" id="newsFeed"></div>
+        </div>
+
+        <div class="tab-pane" id="tab-backtest">
+          <div style="background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:9px; margin-bottom:8px;">
+            <div style="font-weight:700; margin-bottom:4px; color:var(--gold);">⚡ AuricPulse Strategy Backtester</div>
+            <div class="form-grid" style="margin-bottom:6px;">
+              <div class="field">
+                <label>Test Window</label>
+                <select id="btDays">
+                  <option value="10">Loaded Data (10 Days)</option>
+                  <option value="30" selected>30 Days (8,640 5M Bars)</option>
+                  <option value="60">60 Days (17,280 5M Bars)</option>
+                  <option value="90">90 Days (25,920 5M Bars)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Slippage ($) / Comm ($/Lot)</label>
+                <div style="display:flex; gap:4px;">
+                  <input type="number" id="btSlippage" value="0.25" step="0.05" style="width:50%;" />
+                  <input type="number" id="btComm" value="5.00" step="1.0" style="width:50%;" />
+                </div>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-primary" style="flex:2; justify-content:center; padding:7px;" onclick="runBacktest()">⚡ Run Full Backtest</button>
+              <button class="btn" style="flex:1; justify-content:center;" onclick="exportBacktestCSV()">⬇ Report</button>
+            </div>
+          </div>
+
+          <div class="checklist-grid" style="margin-bottom:6px;">
+            <div class="stat-box"><div class="k">Total Trades</div><div class="v" id="btTotal">--</div></div>
+            <div class="stat-box"><div class="k">Win Rate</div><div class="v text-bull" id="btWinRate">--</div></div>
+            <div class="stat-box"><div class="k">Net Profit</div><div class="v text-gold" id="btNetPnl">--</div></div>
+            <div class="stat-box"><div class="k">Profit Factor</div><div class="v text-cyan" id="btPF">--</div></div>
+            <div class="stat-box"><div class="k">Max Drawdown</div><div class="v text-bear" id="btDD">--</div></div>
+            <div class="stat-box"><div class="k">Expectancy / Trade</div><div class="v" id="btExp">--</div></div>
+            <div class="stat-box"><div class="k">Sweep vs Break</div><div class="v" id="btBreakdown">--</div></div>
+            <div class="stat-box"><div class="k">Max Streak (W/L)</div><div class="v" id="btStreaks">--</div></div>
+          </div>
+
+          <canvas id="equityChart"></canvas>
+          <div class="section-lbl">🧠 AI Self-Learning Optimizer</div>
+          <div id="aiInsightsBox" class="feed-list" style="margin-bottom:8px;">
+            <div class="feed-item purple">Run Backtest to analyze Session, POI &amp; 5M Trigger efficiency.</div>
+          </div>
+          <div class="section-lbl">POI Breakdown &amp; Backtest Trades</div>
+          <div id="btPoiSummary" class="feed-list" style="margin-bottom:8px;"></div>
+          <div class="table-wrap" style="max-height:175px; overflow-y:auto;">
+            <table>
+              <thead><tr><th>Time</th><th>Side</th><th>POI</th><th>5M Trigger</th><th>P&amp;L</th></tr></thead>
+              <tbody id="btTradesBody"><tr><td colspan="5" class="text-muted" style="text-align:center;">No backtest run yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tab-settings">
+          <div class="feed-item" style="margin-bottom:8px;">
+            <strong class="text-gold">📌 Locked Core Strategy (AuricPulse v1):</strong><br/>
+            <span class="text-muted">1D Trend &amp; PDH/PDL + 3H FVG + Session High/Low Sweep &amp; Breakout + Liquidity Sweep → 5M Highest-Volume Candle at POI → Sweep or Breakout Execution.</span>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>Execution Mode</label><select id="cfgMode" onchange="saveSettings()"><option value="auto" selected>Auto-Trade (Demo + MT5)</option><option value="signal">Signal Alerts Only</option></select></div>
+            <div class="field"><label>5M Max-Vol Trigger</label><select id="cfgVolTrigger" onchange="saveSettings()"><option value="both" selected>Both (Sweep + Breakout)</option><option value="sweep">Max-Vol Sweep Only</option><option value="breakout">Max-Vol Breakout Only</option></select></div>
+            <div class="field"><label>1D Trend Filter</label><select id="cfgTrendMode" onchange="saveSettings()"><option value="strict" selected>Strict 1D Trend Aligned</option><option value="flex">Allow Strong Liquidity Reversal</option></select></div>
+            <div class="field"><label>Session Filter</label><select id="cfgSessionFilter" onchange="saveSettings()"><option value="all" selected>All (Asia / London / NY)</option><option value="lon_ny">London + New York Only</option><option value="ny">New York Only</option></select></div>
+          </div>
+
+          <div class="section-lbl">🛡️ Safety Guardrails</div>
+          <div class="toggle-row"><span>📰 News Blackout (15m Before / 10m After Red News)</span><input type="checkbox" id="cfgNewsGuard" checked onchange="saveSettings()" /></div>
+          <div class="toggle-row"><span>📉 Spread Spike Guard (Block if Spread &gt; Max)</span><input type="checkbox" id="cfgSpreadGuard" checked onchange="saveSettings()" /></div>
+          <div class="toggle-row"><span>🔄 Auto-Breakeven SL at 1:1 R:R</span><input type="checkbox" id="cfgAutoBE" checked onchange="saveSettings()" /></div>
+          <div class="toggle-row"><span>📈 Trailing Stop after 1.5:1 R:R</span><input type="checkbox" id="cfgTrailing" checked onchange="saveSettings()" /></div>
+          <div class="toggle-row"><span>🔔 Audio Alerts</span><input type="checkbox" id="cfgSound" checked onchange="saveSettings()" /></div>
+
+          <div class="form-grid" style="margin-top:6px;">
+            <div class="field"><label>Min Confluence (%)</label><input type="number" id="cfgMinConf" value="65" min="40" max="95" onchange="saveSettings()" /></div>
+            <div class="field"><label>Max Spread ($)</label><input type="number" id="cfgMaxSpread" value="0.90" step="0.1" min="0.2" onchange="saveSettings()" /></div>
+            <div class="field"><label>Consec Loss Cooldown</label><input type="number" id="cfgMaxConsecLoss" value="2" min="1" max="10" onchange="saveSettings()" /></div>
+            <div class="field"><label>Daily Max Loss (%)</label><input type="number" id="cfgDailyMaxLoss" value="3.0" step="0.5" onchange="saveSettings()" /></div>
+          </div>
+
+          <div class="section-lbl">💰 Demo Risk &amp; Leverage (XAU/USD)</div>
+          <div class="form-grid">
+            <div class="field"><label>Demo Balance ($)</label><input type="number" id="cfgBalance" value="10000" step="500" onchange="saveSettings()" /></div>
+            <div class="field"><label>Risk Per Trade (%)</label><input type="number" id="cfgRiskPct" value="1.0" step="0.1" onchange="saveSettings()" /></div>
+            <div class="field"><label>Target R:R (1 : X)</label><input type="number" id="cfgRR" value="2.5" step="0.5" onchange="saveSettings()" /></div>
+            <div class="field"><label>Leverage (1 : X)</label><input type="number" id="cfgLeverage" value="100" step="50" onchange="saveSettings()" /></div>
+            <div class="field"><label>Base Spread ($)</label><input type="number" id="cfgSpread" value="0.35" step="0.05" onchange="saveSettings()" /></div>
+            <div class="field"><label>POI Tolerance ($)</label><input type="number" id="cfgPoiTol" value="2.50" step="0.5" onchange="saveSettings()" /></div>
+          </div>
+
+          <div style="background:var(--bg-card); border:1px solid var(--gold); border-radius:7px; padding:8px;">
+            <div style="font-weight:700; color:var(--gold); font-size:11px; margin-bottom:4px;">📐 Auto Lot Size Calculator</div>
+            <div class="form-grid" style="margin-bottom:0;">
+              <div class="field"><label>Stop Loss ($)</label><input type="number" id="calcSlDist" value="5.0" step="0.5" oninput="updateLotPreview()" /></div>
+              <div class="field"><label>Calculated Lots</label><div style="padding:5px 8px; background:var(--bg-main); border:1px solid var(--border); border-radius:6px; font-weight:700; color:var(--bull);" id="calcLotsOut">0.20 Lots</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tab-mt5">
+          <div class="feed-item bull" style="margin-bottom:9px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>🤖 MetaTrader 5 (MT5) Auto-Trader</strong>
+              <span class="badge b-muted" id="mt5ConnBadge">Disconnected</span>
+            </div>
+            <p class="text-muted" style="margin-top:3px;">Built-in Demo Auto-Trader runs automatically in browser. To route real orders into your Windows <strong>MT5 Demo/Live Terminal</strong>, run the included Python bridge below and click Connect.</p>
+          </div>
+          <div class="toggle-row"><span>⚡ Enable MT5 Bridge Auto-Execution</span><input type="checkbox" id="mt5Enabled" onchange="saveMT5Settings()" /></div>
+          <div class="form-grid">
+            <div class="field"><label>Local MT5 Bridge URL</label><input type="text" id="mt5BridgeUrl" value="http://127.0.0.1:5055" onchange="saveMT5Settings()" /></div>
+            <div class="field"><label>MT5 Broker Symbol</label><input type="text" id="mt5Symbol" value="XAUUSD" onchange="saveMT5Settings()" /></div>
+            <div class="field"><label>MT5 Account Login (Ref)</label><input type="text" id="mt5Login" placeholder="e.g. 50129482" onchange="saveMT5Settings()" /></div>
+            <div class="field"><label>Magic Number</label><input type="number" id="mt5Magic" value="202612" onchange="saveMT5Settings()" /></div>
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <button class="btn btn-primary" style="flex:1; justify-content:center;" onclick="checkMT5Bridge()">🔌 Connect &amp; Sync MT5</button>
+            <button class="btn btn-cyan" style="flex:1; justify-content:center;" onclick="downloadMT5BridgePy()">⬇ Download MT5 Bridge (.py)</button>
+          </div>
+          <div class="section-lbl">🌐 Optional Live Quote API (TwelveData)</div>
+          <div class="form-grid">
+            <div class="field"><label>Provider</label><select id="liveProvider"><option value="sim">Built-in Correlated Sim</option><option value="twelvedata">TwelveData Live REST</option></select></div>
+            <div class="field"><label>API Key</label><input type="text" id="liveApiKey" placeholder="Optional API Key..." /></div>
+          </div>
+          <button class="btn" style="width:100%; justify-content:center; margin-bottom:10px;" onclick="fetchLiveQuoteOnce()">🔄 Test Live XAU/USD Quote</button>
+          <div class="section-lbl">📲 Telegram Signal Alerts</div>
+          <div class="form-grid">
+            <div class="field"><label>Bot Token</label><input type="text" id="tgToken" placeholder="123456:ABC..." /></div>
+            <div class="field"><label>Chat ID</label><input type="text" id="tgChatId" placeholder="-100123456789" /></div>
+          </div>
+          <button class="btn btn-cyan" style="width:100%; justify-content:center;" onclick="testWebhookAlert()">📡 Send Test Alert (Sound + MT5/Telegram)</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div class="toast-box" id="toastBox"></div>
+
+  <!-- حصہ 2 (app.js) یہاں سے لوڈ ہوگا -->
+  <script src="app.js"></script>
+</body>
+</html>
